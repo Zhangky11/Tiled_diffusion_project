@@ -129,6 +129,13 @@ class SDLatentTiling:
     def __call__(self, latents_arr, negative_prompt="", inference_steps=30, seed=42,
                  cfg_scale=12.5, height=512, width=512, max_width=10, max_replica_width=5, strength=0.8,
                  device='cpu'):
+        # Build a timestep schedule consistent with `strength` (img2img semantics):
+        # - `strength` chooses the starting noise level (t_start)
+        # - denoising runs only on the corresponding subset of timesteps
+        timesteps, num_inference_steps = retrieve_timesteps(self.scheduler, inference_steps, device, None)
+        timesteps, num_inference_steps = get_timesteps(self.scheduler, num_inference_steps, strength, device)
+        latent_timestep = timesteps[:1].repeat(1)
+
         for latent in latents_arr:
             latent.set_text_embs(tokenizer=self.tokenizer, text_encoder=self.text_encoder)
         generator = torch.Generator(device='cuda')
@@ -136,9 +143,6 @@ class SDLatentTiling:
         for latent in latents_arr:
             if latent.source_image is not None:
                 image = preprocess(latent.source_image)
-                timesteps, num_inference_steps = retrieve_timesteps(self.scheduler, inference_steps, device, None)
-                timesteps, num_inference_steps = get_timesteps(self.scheduler, num_inference_steps, strength, device)
-                latent_timestep = timesteps[:1].repeat(1)
                 latents = self.prepare_latents(
                     image,
                     latent_timestep,
@@ -169,10 +173,9 @@ class SDLatentTiling:
             else:
                 latent.set_latents(generator=generator, max_width=max_width)
 
-        self.scheduler.set_timesteps(inference_steps)
         graph_groups = generate_graph_groups(latents_arr)
-        for i, t in tqdm(enumerate(self.scheduler.timesteps)):
-            logging.warning(f"Running step {i} of {inference_steps}")
+        for i, t in tqdm(enumerate(timesteps)):
+            logging.warning(f"Running step {i} of {num_inference_steps}")
             logging.warning(f"Applying Similarity Constraint")
             latents_arr = LatentHandler.apply_similarity_constraint(latents_arr, i,
                                                                     groups=graph_groups,
@@ -203,14 +206,14 @@ class SDLatentTiling:
 
         logging.warning("Decoding latents and getting images")
         logging.warning(f"Applying Similarity Constraint")
-        latents_arr = LatentHandler.apply_similarity_constraint(latents_arr, inference_steps,
+        latents_arr = LatentHandler.apply_similarity_constraint(latents_arr, num_inference_steps,
                                                                 groups=graph_groups,
                                                                 max_width=max_width,
                                                                 max_replica_width=max_replica_width)
         for latent in latents_arr:
             latent.clone_post_latents()
         logging.warning(f"Tiling latents")
-        latents_arr = LatentHandler.tile(latents_arr, inference_steps, groups=graph_groups, max_width=max_width)
+        latents_arr = LatentHandler.tile(latents_arr, num_inference_steps, groups=graph_groups, max_width=max_width)
 
         # Add the new function call here
         logging.warning(f"Applying Random Padding Constraint")
