@@ -49,16 +49,11 @@ Goal: given two images A and B with perpendicular content orientation (B is A's 
 | `baseline_rotate90_concat.py` | `outputs/rotation_baseline/` | No-model baseline: just `np.concatenate([A, rot90(B)])`. Reference for how bad the raw seam looks. |
 | `baseline_rotate90_tiled_img2img.py` | `outputs/rotation_baseline/` | img2img tiling path with rotated B. |
 | `demo_diffdiff_rotation.py` | `outputs/rotation_diffdiff_baseline/` | **Main baseline.** DiffDiff tiling with B rotated 90°; uses a seam map (`make_seam_map`, BAND=16) so only the seam region re-diffuses. Output row1=`[A \| rot90(B)]`, row2=`[tiled_I1 \| tiled_I2]`. |
-| `demo_rotation_gradient_blend.py` | `outputs/rotation_gradient_blend/` | Variant of the above: softens SC/TC hard-copy by a linear ramp (`BLEND_MIN=0.3`) so the direction jump is less abrupt. Does **not** modify `latent_handler.py` — overrides SC/TC inline. |
-| `demo_rotation_seam_inpaint.py` | `outputs/rotation_seam_inpaint/` | Post-hoc attempt: run vanilla SD1.5 inpainting over a 128px seam mask on the concat image. **Failed** — SD1.5 has no inductive bias for "this is a directional transition", so it hallucinates text / foreign textures into the mask. Kept for reference. |
+| `demo_rotation_sdedit_crop.py` | `outputs/rotation_sdedit_crop/` | **Final approach.** Self-contained: runs DiffDiff in-memory, then SDEdit on a 512² seam crop at STRENGTHs {0.30, 0.40, 0.50}, feather-pastes back. Saves 5-row comparison grids + per-row individual images under `individual/{input,diffdiff,sdedit_s030,sdedit_s040,sdedit_s050}/`. |
 
 ### Fixed parameters across rotation experiments
 
 `MAX_WIDTH=32`, `MAX_REPLICA_WIDTH=5`, `INFERENCE_STEPS=30`, `SEED=151`, `CFG_SCALE=7.5`, `BAND=16`, scheduler=`ddim`. User-confirmed: **DiffDiff parameters are fixed** — don't tune them to "fix" the seam; any fix must happen outside DiffDiff generation.
-
-### Open direction
-
-The generative-inpainting approach is dead. Next candidate is classical multi-scale blending (Laplacian pyramid) over the seam region — wide-range low-freq blend (smooth color/luminance) + narrow-range high-freq blend (texture preserved). Not yet implemented; awaiting user go-ahead.
 
 ## Architecture
 

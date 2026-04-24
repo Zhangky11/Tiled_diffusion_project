@@ -23,12 +23,16 @@ model.vae.decode = lambda x, **kw: _orig_decode(x.to(dtype=torch.float16), **kw)
 neg = "blurry, ugly, deformed, disfigured, poor details, bad anatomy, pixelized, low quality"
 
 PAIRS = [
-    ("brick",    "Old red brick wall, weathered, photorealistic",
-                 "Gray cobblestone stone wall, rough texture, photorealistic"),
-    ("forest",   "A dense forest in summer, lush green leaves, sunlight, landscape photo",
-                 "A dense forest in autumn, red and orange leaves, sunlight, landscape photo"),
-    ("mountain", "A single snow-capped mountain peak, clear blue sky, no water, no lake, landscape photo",
-                 "Calm flat lake water surface, only water, no mountain, no reflection, blue sky, landscape photo"),
+    ("brick",         "Old red brick wall, weathered, photorealistic",
+                      "Gray cobblestone stone wall, rough texture, photorealistic"),
+    ("forest",        "A dense forest in summer, lush green leaves, sunlight, landscape photo",
+                      "A dense forest in autumn, red and orange leaves, sunlight, landscape photo"),
+    ("mountain",      "A single snow-capped mountain peak, clear blue sky, no water, no lake, landscape photo",
+                      "Calm flat lake water surface, only water, no mountain, no reflection, blue sky, landscape photo"),
+    ("leaves_pebbles","Top-down photo of ground covered with fallen autumn leaves, red orange yellow leaves, dense leaf cover, only leaves, no stones, no pebbles, photorealistic",
+                      "Top-down photo of ground covered with smooth gray river pebbles, densely packed small pebbles, only stones, no leaves, no plants, photorealistic"),
+    ("lava_basalt",   "Molten orange glowing lava surface, cracked glowing crust, photorealistic",
+                      "Solidified black volcanic basalt rock, rough cooled surface, photorealistic"),
 ]
 
 MAX_WIDTH = 32
@@ -56,6 +60,10 @@ OUT_DIR = "outputs/rotation_diffdiff_baseline"
 os.makedirs(OUT_DIR, exist_ok=True)
 
 for name, pa, pb in PAIRS:
+    out_path_check = f"{OUT_DIR}/{name}_tiled.png"
+    if os.path.exists(out_path_check):
+        print(f"\n=== {name} === skip (exists)")
+        continue
     print(f"\n=== {name} ===")
     img_a = Image.open(f"inputs/{name}_A.png").convert("RGB")
     img_b_orig = Image.open(f"inputs/{name}_B.png").convert("RGB")
